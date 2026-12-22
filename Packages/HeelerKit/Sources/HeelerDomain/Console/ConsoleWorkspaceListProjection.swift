@@ -77,11 +77,7 @@ package struct ConsoleWorkspaceListProjection {
         self.serverStates = serverStates
 
         let agentsByHost = Dictionary(grouping: agents, by: \.hostID)
-        let agentIDs = Set(agents.map(\.id))
-        let shellTerminals = terminals.filter {
-            !$0.isAgent && !agentIDs.contains(ConsoleAgent.ID(hostID: $0.hostID, paneID: $0.paneID))
-        }
-        let shellsByHost = Dictionary(grouping: shellTerminals, by: \.hostID)
+        let shellsByHost = Dictionary(grouping: terminals.filter { !$0.isAgent }, by: \.hostID)
         let trees = groups.flatMap(\.servers).flatMap { host
             -> [(rows: [ConsoleWorkspaceListItem], pin: Int, status: Int)] in
             let hostAgents = agentsByHost[host.id] ?? []
@@ -133,6 +129,8 @@ package struct ConsoleWorkspaceListProjection {
                         + [workspaceShells.first?.workspaceLabel])
                         .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                         .first { !$0.isEmpty }
+                    let agentPaneIDs = Set(workspaceAgents.map(\.id.paneID))
+                    let distinctShells = workspaceShells.filter { !agentPaneIDs.contains($0.paneID) }
                     return ConsoleWorkspaceListItem(
                         id: .init(hostID: host.id, workspaceID: memberID),
                         title: title ?? (memberID.isEmpty ? String(localized: "Unknown Workspace") : memberID),
@@ -140,7 +138,7 @@ package struct ConsoleWorkspaceListProjection {
                         parentID: memberID != id && checkout?.isLinkedWorktree == false ? parentID : nil,
                         checkout: checkouts[memberID], launchDirectory: known[memberID]?.launchDirectory,
                         agents: workspaceAgents,
-                        terminals: workspaceShells.sorted {
+                        terminals: distinctShells.sorted {
                             let lhsPin = pinnedPaneRanks[.init(hostID: host.id, paneID: $0.paneID)] ?? Int.max
                             let rhsPin = pinnedPaneRanks[.init(hostID: host.id, paneID: $1.paneID)] ?? Int.max
                             return lhsPin < rhsPin
