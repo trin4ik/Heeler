@@ -17,6 +17,11 @@ import HeelerDomain
         static let chatArgument = "--demo-chat"
         /// Uses Pi and Oh My Pi JSONL samples through the production adapters.
         static let piChatArgument = "--demo-pi-chat"
+        static let workspacesArgument = "--demo-workspaces"
+
+        static var showsWorkspaces: Bool {
+            ProcessInfo.processInfo.arguments.contains(workspacesArgument)
+        }
 
         static var showsPiChat: Bool {
             ProcessInfo.processInfo.arguments.contains(piChatArgument)
@@ -464,7 +469,15 @@ import HeelerDomain
                             id: "mobile", label: "iOS App", repo: "heeler",
                             isLinkedWorktree: true),
                         workspace(id: "docs", label: "Product Docs", repo: "docs-site"),
-                    ],
+                    ] + (DemoScreenshotMode.showsWorkspaces ? [
+                        workspace(
+                            id: "heeler", label: "Heeler", repo: "heeler",
+                            checkoutPath: "/source/heeler", number: 3),
+                        WorkspaceInfo(
+                            activeTabID: "", agentStatus: .unknown, focused: false,
+                            label: "Design System", number: 4, paneCount: 0, tabCount: 0,
+                            workspaceID: "design-system"),
+                    ] : []),
                     shells: [
                         shell(
                             paneID: "mobile:p5", workspaceID: "mobile", tab: 2,
@@ -473,13 +486,18 @@ import HeelerDomain
                         shell(
                             paneID: "mobile:p6", workspaceID: "mobile", tab: 3,
                             title: "zsh", cwd: "/Users/developer/workspace/heeler"),
-                    ]),
+                    ] + (DemoScreenshotMode.showsWorkspaces ? [
+                        shell(
+                            paneID: "heeler:p1", workspaceID: "heeler", tab: 1,
+                            label: "build", title: "zsh", cwd: "/source/heeler"),
+                    ] : [])),
                 terminalOutputs: [
                     "mobile:p1": DemoPiChatSample.terminalOutput(forPane: "mobile:p1") ?? terminalOutput,
                     "docs:p2": DemoPiChatSample.terminalOutput(forPane: "docs:p2") ?? terminalOutput,
                     "mobile:p4": terminalOutput,
                     "terminal:mobile:p5": devServerOutput,
                     "terminal:mobile:p6": shellPromptOutput,
+                    "terminal:heeler:p1": shellPromptOutput,
                 ]),
             buildHostID: DemoHostProfile(
                 snapshot: snapshot(
@@ -494,7 +512,13 @@ import HeelerDomain
                             workspaceID: "api", kind: "opencode",
                             name: "api-tests", title: "Harden webhook retries",
                             cwd: "/workspace/payments-api"),
-                    ],
+                    ] + (DemoScreenshotMode.showsWorkspaces ? [
+                        agent(
+                            paneID: "checkout:p10", status: .blocked,
+                            workspaceID: "checkout", kind: "claude",
+                            name: "receipt-tests", title: "Verify receipt totals",
+                            cwd: "/workspace/storefront"),
+                    ] : []),
                     workspaces: [
                         workspace(id: "checkout", label: "Checkout", repo: "storefront"),
                         workspace(id: "api", label: "Payments API", repo: "payments-api"),
@@ -683,20 +707,23 @@ import HeelerDomain
             id: String,
             label: String,
             repo: String,
-            isLinkedWorktree: Bool = false
+            isLinkedWorktree: Bool = false,
+            checkoutPath: String? = nil,
+            number: Int = 1
         ) -> WorkspaceInfo {
-            let repoRoot = isLinkedWorktree ? "/source/\(repo)" : "/workspace/\(repo)"
+            let checkoutPath = checkoutPath ?? "/workspace/\(repo)"
+            let repoRoot = isLinkedWorktree ? "/source/\(repo)" : checkoutPath
             return WorkspaceInfo(
                 activeTabID: "\(id):t1",
                 agentStatus: .unknown,
                 focused: false,
                 label: label,
-                number: 1,
+                number: number,
                 paneCount: 1,
                 tabCount: 1,
                 workspaceID: id,
                 worktree: WorkspaceWorktreeInfo(
-                    checkoutPath: "/workspace/\(repo)",
+                    checkoutPath: checkoutPath,
                     isLinkedWorktree: isLinkedWorktree,
                     repoKey: "\(repoRoot)/.git",
                     repoName: repo,
