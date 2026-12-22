@@ -534,6 +534,7 @@ import HeelerDomain
                     ]),
                 terminalOutputs: [
                     "checkout:p3": terminalOutput,
+                    "checkout:p10": receiptTestsOutput,
                     "api:p7": terminalOutput,
                     "terminal:api:p8": shellPromptOutput,
                     "terminal:api:p9": shellPromptOutput,
@@ -564,6 +565,18 @@ import HeelerDomain
             \r
             \u{001B}[33m────────────────────────────\u{001B}[0m\r
             \u{001B}[1;33m› Run the UI test before commit?\u{001B}[0m
+            """
+
+        static let receiptTestsOutput = """
+            \u{001B}[2J\u{001B}[H\u{001B}[1;36mHERDR  •  CLAUDE CODE\u{001B}[0m\r
+            \r
+            \u{001B}[1mVerify receipt totals\u{001B}[0m\r
+            \u{001B}[2mstorefront  •  checkout:p10\u{001B}[0m\r
+            \r
+            \u{001B}[32m✓\u{001B}[0m Receipt totals match the checkout total\r
+            \u{001B}[32m✓\u{001B}[0m Discounts and tax are shown separately\r
+            \r
+            \u{001B}[1;33m› Include a refund example in the receipt tests?\u{001B}[0m
             """
 
         static let devServerOutput = """

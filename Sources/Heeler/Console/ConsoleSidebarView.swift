@@ -829,11 +829,7 @@ extension ConsoleView {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .overlay(alignment: .bottomTrailing) {
-                            if listPresentation.scope == .agents
-                                || listPresentation.workspaceMode == .allWorkspaces
-                            {
-                                MainActorContent { agentHostIssueCornerOverlay }
-                            }
+                            MainActorContent { agentHostIssueCornerOverlay }
                         }
                     }
                     .modifier(ConsoleListSearch(
