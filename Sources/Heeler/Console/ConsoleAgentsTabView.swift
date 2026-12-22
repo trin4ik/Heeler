@@ -125,7 +125,9 @@ extension ConsoleView {
             || ConsoleHostIssuePlacement(mode: listPresentation.mode) == .floatingCorner),
             !hosts.consoleHosts.isEmpty
         {
-            let issues = visibleHostIssues
+            let issues = listPresentation.scope == .workspaces && listPresentation.workspaceMode == .byHost
+                ? visibleHostIssues.filter { $0.severity != .informational }
+                : visibleHostIssues
             ConsoleHostIssueCornerBadge(
                 issues: issues,
                 onOpenHost: { openHostIssue($0) },

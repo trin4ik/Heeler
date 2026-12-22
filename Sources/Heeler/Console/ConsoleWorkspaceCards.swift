@@ -154,21 +154,22 @@ extension ConsoleView {
         let projection = workspaceProjection
         let byHost = listPresentation.workspaceMode == .byHost
         let groups = byHost ? projection.hostGroups(
-            filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter)
-            .filter { !$0.workspaces.isEmpty || $0.host.servers.contains(where: \.isAwaitingSnapshot) } : []
+            filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter) : []
         let rows = byHost ? [] : projection.workspaces(
             filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter)
         let hasRows = !rows.isEmpty || groups.contains { !$0.workspaces.isEmpty }
+        let hasHostStatus = groups.contains { !$0.host.issues.isEmpty || $0.host.servers.contains(where: \.isAwaitingSnapshot) }
         let issues = visibleHostIssues
+        let showsConnectionEmpty = byHost ? issues.contains { $0.severity != .informational } : !issues.isEmpty
         if hosts.consoleHosts.isEmpty {
             noHostsView
-        } else if !hasRows, !issues.isEmpty, listPresentation.statusFilter.isEmpty {
+        } else if !hasRows, showsConnectionEmpty, listPresentation.statusFilter.isEmpty {
             ConsoleOfflineHostsEmptyView(
                 issues: issues, onShowIssues: { isShowingHostIssues = true },
                 onOpenHost: { openHostIssue($0) },
                 onRetry: { retryVisibleHostIssues(issues) },
                 isRetrying: isRetryingAnyHost(in: issues))
-        } else if groups.isEmpty && rows.isEmpty {
+        } else if !hasRows && !hasHostStatus {
             if !agentSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || !listPresentation.statusFilter.isEmpty
             {
@@ -195,7 +196,7 @@ extension ConsoleView {
                                         if showsHostHeaders {
                                             workspaceHostHeader(group.host)
                                         }
-                                        workspaceHostLoading(group.host)
+                                        workspaceHostStatusRows(group.host, showsHostHeader: showsHostHeaders)
                                         workspaceGrid(group.workspaces)
                                     }
                                 }
@@ -215,7 +216,7 @@ extension ConsoleView {
                         ForEach(groups) { @Sendable group in
                             MainActorContent {
                                 Section {
-                                    workspaceHostLoading(group.host)
+                                    workspaceHostStatusRows(group.host, showsHostHeader: showsHostHeaders)
                                     workspaceRows(group.workspaces)
                                 } header: {
                                     if showsHostHeaders {
@@ -243,8 +244,15 @@ extension ConsoleView {
     }
 
     @ViewBuilder
-    private func workspaceHostLoading(_ host: ConsoleHostSection) -> some View {
-        if host.servers.contains(where: \.isAwaitingSnapshot) {
+    private func workspaceHostStatusRows(_ host: ConsoleHostSection, showsHostHeader: Bool) -> some View {
+        ForEach(host.issues.filter { $0.severity == .informational }) { @Sendable issue in
+            MainActorContent {
+                ConsoleHostIssueRow(
+                    issue: issue, namesServer: !showsHostHeader || host.servers.count > 1,
+                    onOpenHost: { openHostIssue($0) })
+            }
+        }
+        if host.issues.isEmpty, host.servers.contains(where: \.isAwaitingSnapshot) {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
         }

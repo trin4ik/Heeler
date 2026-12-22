@@ -534,11 +534,12 @@ import HeelerDomain
                     ]),
                 terminalOutputs: [
                     "checkout:p3": terminalOutput,
-                    "checkout:p10": receiptTestsOutput,
                     "api:p7": terminalOutput,
                     "terminal:api:p8": shellPromptOutput,
                     "terminal:api:p9": shellPromptOutput,
-                ]),
+                ].merging(
+                    DemoScreenshotMode.showsWorkspaces ? ["checkout:p10": receiptTestsOutput] : [:],
+                    uniquingKeysWith: { current, _ in current })),
             miniHostID: DemoHostProfile(
                 snapshot: snapshot(agents: [], workspaces: []),
                 terminalOutputs: [:],
