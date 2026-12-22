@@ -783,7 +783,9 @@ extension ConsoleView {
                 isPresented: tab == .terminals
                     ? Bindable(ui).isTerminalSearchPresented : Bindable(ui).isAgentSearchPresented,
                 placement: .navigationBarDrawer(displayMode: .automatic),
-                prompt: tab == .terminals ? String(localized: "Search Terminals") : String(localized: "Search Agents"))
+                prompt: tab == .terminals ? String(localized: "Search Terminals")
+                    : listPresentation.scope == .workspaces ? String(localized: "Search Workspaces")
+                    : String(localized: "Search Agents"))
             .searchFocused($focusedSearch, equals: tab)
             .sidebarSearchDrawer(following: tab)
             .overlay {
@@ -811,16 +813,39 @@ extension ConsoleView {
     func sidebar(for tab: ConsoleTab) -> some View {
         switch tab {
         case .agents:
-            MainActorContent { content }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottomTrailing) {
-                    MainActorContent { agentHostIssueCornerOverlay }
+            MainActorContent {
+                if let workspace = selectedWorkspace, listPresentation.scope == .workspaces {
+                    workspaceDetail(workspace)
+                } else {
+                    VStack(spacing: 0) {
+                        consoleScopePicker
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        MainActorContent {
+                            switch listPresentation.scope {
+                            case .agents: content
+                            case .workspaces: workspaceList
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .bottomTrailing) {
+                            if listPresentation.scope == .agents
+                                || listPresentation.workspaceMode == .allWorkspaces
+                            {
+                                MainActorContent { agentHostIssueCornerOverlay }
+                            }
+                        }
+                    }
+                    .modifier(ConsoleListSearch(
+                        text: Bindable(ui).agentSearchText, isPresented: Bindable(ui).isAgentSearchPresented,
+                        focus: $focusedSearch, tab: .agents,
+                        prompt: listPresentation.scope == .workspaces ? "Search Workspaces" : "Search Agents",
+                        showsField: !usesSidebarNavigation, scrollActivity: ui.agentListScrollActivity))
                 }
-                .modifier(ConsoleListSearch(
-                    text: Bindable(ui).agentSearchText, isPresented: Bindable(ui).isAgentSearchPresented,
-                    focus: $focusedSearch, tab: .agents,
-                    prompt: "Search Agents", showsField: !usesSidebarNavigation,
-                    scrollActivity: ui.agentListScrollActivity))
+            }
+            .onChange(of: selectedWorkspace != nil) { _, exists in
+                if !exists { ui.selectedWorkspaceID = nil }
+            }
         case .terminals:
             if hosts.consoleHosts.isEmpty {
                 noHostsView
@@ -931,7 +956,8 @@ extension ConsoleView {
             openFilterChoices(for: tab, from: Self.listFiltersItemID)
         } label: {
             Label(
-                tab == .agents ? "Filter Agents" : "Filter by Host",
+                tab == .agents ? (listPresentation.scope == .workspaces ? "Filter Workspaces" : "Filter Agents")
+                    : "Filter by Host",
                 systemImage: isFiltered
                     ? "line.3.horizontal.decrease.circle.fill"
                     : "line.3.horizontal.decrease.circle")
@@ -960,6 +986,28 @@ extension ConsoleView {
             }
             .accessibilityLabel("Terminal list presentation")
             .accessibilityValue(terminalPresentation.mode.title)
+        } else if listPresentation.scope == .workspaces {
+            Menu {
+                Picker("Presentation", selection: Binding(
+                    get: { listPresentation.workspaceMode },
+                    set: { listPresentation.selectWorkspaceMode($0) }
+                )) {
+                    ForEach(ConsoleWorkspaceListMode.allCases) { @Sendable mode in
+                        Label(mode.title, systemImage: mode.systemImage).tag(mode)
+                    }
+                }
+                if foldsListFilters, offersFilters(for: tab) {
+                    Section {
+                        Button("Filter Workspaces", systemImage: "line.3.horizontal.decrease.circle") {
+                            openFilterChoices(for: tab, from: Self.listPresentationItemID)
+                        }
+                    }
+                }
+            } label: {
+                Label("Presentation", systemImage: listPresentation.workspaceMode.systemImage)
+            }
+            .accessibilityLabel("Workspace list presentation")
+            .accessibilityValue(listPresentation.workspaceMode.title)
         } else {
             Menu {
                 Picker("Presentation", selection: presentationModeBinding) {
@@ -1070,6 +1118,10 @@ extension ConsoleView {
             if offersNewItem(on: tab) {
                 if tab == .terminals {
                     Button("New Terminal", systemImage: "plus") { isStartingTerminal = true }
+                } else if listPresentation.scope == .workspaces, let workspace = selectedWorkspace {
+                    if let origin = workspaceLaunchOrigin(workspace) {
+                        workspaceNewAgentButton(origin)
+                    }
                 } else {
                     Menu {
                         Button("New Agent", systemImage: "plus") { startAgentRequest = StartAgentRequest() }

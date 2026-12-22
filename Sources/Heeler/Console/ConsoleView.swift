@@ -78,6 +78,7 @@ final class ConsoleViewState {
     var filterAnchorFrame: CGRect? = nil
     var filterAnchorItem: String? = nil
     var agentSearchText = ""
+    var selectedWorkspaceID: ConsoleWorkspaceListItem.ID? = nil
     var terminalSearchText = ""
     var isAgentSearchPresented = false
     var isTerminalSearchPresented = false
@@ -1063,6 +1064,10 @@ struct ConsoleView: View {
             newAgent: {
                 if currentTab == .terminals {
                     isStartingTerminal = true
+                } else if listPresentation.scope == .workspaces, let workspace = selectedWorkspace {
+                    if let origin = workspaceLaunchOrigin(workspace) {
+                        startAgentRequest = StartAgentRequest(origin: origin)
+                    }
                 } else {
                     startAgentRequest = StartAgentRequest()
                 }
