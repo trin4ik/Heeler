@@ -100,7 +100,7 @@ final class ConsoleViewState {
     @ObservationIgnored private var _keyboardInset: TerminalKeyboardInset?
     @ObservationIgnored let detailCores = ConsoleDetailCores()
     @ObservationIgnored let commandRegistry = ConsoleCommandRegistry()
-    @ObservationIgnored let listPresentation = ConsoleListPresentationStore()
+    @ObservationIgnored let listPresentation: ConsoleListPresentationStore
     @ObservationIgnored let agentListScrollActivity = ConsoleScrollActivity()
     @ObservationIgnored let keyboardHandoff = TerminalKeyboardHandoff(hardwareKeyboard: .system)
     @ObservationIgnored let detailCrossfade = DetailCrossfade()
@@ -109,6 +109,10 @@ final class ConsoleViewState {
     @ObservationIgnored let detailDeparture = ConsoleDetailDepartureProbe.Request()
     @ObservationIgnored let compactPop = CompactPop()
     @ObservationIgnored let passTracker = ConsolePassTracker()
+
+    init(listPresentationDefaults: UserDefaults) {
+        listPresentation = ConsoleListPresentationStore(defaults: listPresentationDefaults)
+    }
 
     var terminalPresentation: TerminalListPresentationStore {
         if let existing = _terminalPresentation { return existing }
@@ -129,7 +133,7 @@ struct ConsoleView: View {
     let deps: ConsoleDependencies
     let bannerStore: AgentNotificationBannerStore
 
-    @State var ui = ConsoleViewState()
+    @State var ui: ConsoleViewState
     @State private var whatsNewResume = WhatsNewResumeAction()
     @SceneStorage("console.list-tab") var sceneListTab = ""
     @AppStorage("console.last-list-tab") var lastListTab: ConsoleTab = .agents
@@ -160,8 +164,10 @@ struct ConsoleView: View {
         notificationRouter: AgentNotificationRouter,
         bannerStore: AgentNotificationBannerStore,
         liveActivities: HostLiveActivityCoordinator,
-        activity: AppActivityCoordinator
+        activity: AppActivityCoordinator,
+        listPresentationDefaults: UserDefaults = .standard
     ) {
+        _ui = State(initialValue: ConsoleViewState(listPresentationDefaults: listPresentationDefaults))
         self.deps = ConsoleDependencies(
             hosts: hosts,
             console: console,

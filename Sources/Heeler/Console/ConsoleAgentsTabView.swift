@@ -879,7 +879,7 @@ extension ConsoleView {
         if listPresentation.scope == .workspaces {
             return selectedWorkspace?.agents.map(\.id) ?? []
         }
-        switch listPresentation.mode {
+        return switch listPresentation.mode {
         case .flat:
             listPresentation.filteredAgentSlice(
                 in: console,

@@ -97,7 +97,7 @@ struct ConsoleWorkspaceListRow: View {
                     .lineLimit(1)
                 if !workspace.agents.isEmpty {
                     ViewThatFits(in: .horizontal) {
-                        ForEach((0...workspace.agents.count).reversed(), id: \.self) { @Sendable count in
+                        ForEach((0...min(workspace.agents.count, 5)).reversed(), id: \.self) { @Sendable count in
                             MainActorContent { rings(upTo: count) }
                         }
                     }
@@ -164,10 +164,13 @@ extension ConsoleView {
         if hosts.consoleHosts.isEmpty {
             noHostsView
         } else if !hasRows, showsConnectionEmpty, listPresentation.statusFilter.isEmpty {
+            let failedServers = byHost ? failedWorkspaceServerIDs(in: issues) : []
             ConsoleOfflineHostsEmptyView(
                 issues: issues, onShowIssues: { isShowingHostIssues = true },
                 onOpenHost: { openHostIssue($0) },
-                onRetry: { retryVisibleHostIssues(issues) },
+                onRetry: byHost
+                    ? (failedServers.isEmpty ? nil : { retryFailedWorkspaceServers(failedServers) })
+                    : { retryVisibleHostIssues(issues) },
                 isRetrying: isRetryingAnyHost(in: issues))
         } else if !hasRows && !hasHostStatus {
             if !agentSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -232,6 +235,22 @@ extension ConsoleView {
                 .listStyle(.plain)
                 .modifier(ConsoleSidebarListTint())
                 .searchDrawerStartsTucked()
+            }
+        }
+    }
+
+    private func failedWorkspaceServerIDs(in issues: [ConsoleHostStatusPresentation]) -> Set<Host.ID> {
+        Set(issues.flatMap { serverIDs(ofHostContaining: $0.hostID) }.filter {
+            if case .failed = console.hostStatuses[$0] { return true }
+            return false
+        })
+    }
+
+    private func retryFailedWorkspaceServers(_ serverIDs: Set<Host.ID>) {
+        for id in serverIDs {
+            Task {
+                guard case .failed = console.hostStatuses[id] else { return }
+                await reconnectHost(id)
             }
         }
     }

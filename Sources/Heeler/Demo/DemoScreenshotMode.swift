@@ -81,6 +81,7 @@ import HeelerDomain
         @State private var activity: AppActivityCoordinator
         @State private var hostRemoval: HostRemovalDependencies
         @State private var hostUpdates: HostUpdatesStore
+        @State private var listPresentationDefaults = DemoScreenshotFixture.makeDefaults()
         @State private var diffLayout = DiffLayoutSettings(defaults: DemoScreenshotFixture.makeDefaults(), offersSideBySide: UIDevice.current.userInterfaceIdiom == .pad)
         @State private var voiceInput = VoiceInputSession(
             settings: VoiceInputSettings(
@@ -134,7 +135,8 @@ import HeelerDomain
                 notificationRouter: notificationRouter,
                 bannerStore: bannerStore,
                 liveActivities: liveActivities,
-                activity: activity
+                activity: activity,
+                listPresentationDefaults: listPresentationDefaults
             )
             .appAppearance(appearance, themes: terminalThemes)
             .safeAreaInset(edge: .top, spacing: 0) {
