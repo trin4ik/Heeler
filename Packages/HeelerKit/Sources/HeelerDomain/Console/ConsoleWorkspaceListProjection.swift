@@ -39,7 +39,9 @@ package struct ConsoleWorkspaceListItem: Identifiable, Equatable {
         {
             return String(first)
         }
-        return title.first(where: \.isLetter)?.uppercased() ?? "?"
+        guard let letter = title.first(where: \.isLetter) else { return "?" }
+        let uppercase = letter.uppercased()
+        return uppercase.count == 1 ? uppercase : String(letter)
     }
 
     package var iconColor: UInt32 {
@@ -75,7 +77,11 @@ package struct ConsoleWorkspaceListProjection {
         self.serverStates = serverStates
 
         let agentsByHost = Dictionary(grouping: agents, by: \.hostID)
-        let shellsByHost = Dictionary(grouping: terminals.filter { !$0.isAgent }, by: \.hostID)
+        let agentIDs = Set(agents.map(\.id))
+        let shellTerminals = terminals.filter {
+            !$0.isAgent && !agentIDs.contains(ConsoleAgent.ID(hostID: $0.hostID, paneID: $0.paneID))
+        }
+        let shellsByHost = Dictionary(grouping: shellTerminals, by: \.hostID)
         let trees = groups.flatMap(\.servers).flatMap { host
             -> [(rows: [ConsoleWorkspaceListItem], pin: Int, status: Int)] in
             let hostAgents = agentsByHost[host.id] ?? []
