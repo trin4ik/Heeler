@@ -35,7 +35,7 @@ struct ConsoleScopePicker: View {
 
 struct ConsoleWorkspaceListIcon: View {
     let workspace: ConsoleWorkspaceListItem
-    var size: CGFloat = 34
+    let size: CGFloat
 
     var body: some View {
         let color = workspace.iconColor
@@ -55,11 +55,12 @@ struct ConsoleWorkspaceListIcon: View {
 
 struct ConsoleWorkspaceListRow: View {
     let workspace: ConsoleWorkspaceListItem
+    private let avatarSize: CGFloat = 34
 
     var body: some View {
         let blocked = workspace.statusCounts.blocked
         HStack(spacing: 8) {
-            ConsoleWorkspaceListIcon(workspace: workspace)
+            ConsoleWorkspaceListIcon(workspace: workspace, size: avatarSize)
                 .padding(.trailing, 4)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
@@ -96,10 +97,9 @@ struct ConsoleWorkspaceListRow: View {
                     .lineLimit(1)
                 if !workspace.agents.isEmpty {
                     ViewThatFits(in: .horizontal) {
-                        rings(upTo: 3)
-                        rings(upTo: 2)
-                        rings(upTo: 1)
-                        rings(upTo: 0)
+                        ForEach((0...workspace.agents.count).reversed(), id: \.self) { @Sendable count in
+                            MainActorContent { rings(upTo: count) }
+                        }
                     }
                     .accessibilityHidden(true)
                 }
@@ -120,7 +120,7 @@ struct ConsoleWorkspaceListRow: View {
             ForEach(workspace.agents.prefix(count)) { @Sendable agent in
                 MainActorContent {
                     AgentStatusAvatar(
-                        mark: AgentKindMark(kind: agent.agent.kind), status: agent.agent.status, diameter: 24)
+                        mark: AgentKindMark(kind: agent.agent.kind), status: agent.agent.status, diameter: avatarSize)
                 }
             }
             if workspace.agents.count > count {
@@ -154,13 +154,15 @@ extension ConsoleView {
         let projection = workspaceProjection
         let byHost = listPresentation.workspaceMode == .byHost
         let groups = byHost ? projection.hostGroups(
-            filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter) : []
+            filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter)
+            .filter { !$0.workspaces.isEmpty || $0.host.servers.contains(where: \.isAwaitingSnapshot) } : []
         let rows = byHost ? [] : projection.workspaces(
             filteredHostIDs: hostFilter, searchQuery: agentSearchText, statusFilter: listPresentation.statusFilter)
+        let hasRows = !rows.isEmpty || groups.contains { !$0.workspaces.isEmpty }
         let issues = visibleHostIssues
         if hosts.consoleHosts.isEmpty {
             noHostsView
-        } else if !byHost, rows.isEmpty, !issues.isEmpty, listPresentation.statusFilter.isEmpty {
+        } else if !hasRows, !issues.isEmpty, listPresentation.statusFilter.isEmpty {
             ConsoleOfflineHostsEmptyView(
                 issues: issues, onShowIssues: { isShowingHostIssues = true },
                 onOpenHost: { openHostIssue($0) },
@@ -193,7 +195,7 @@ extension ConsoleView {
                                         if showsHostHeaders {
                                             workspaceHostHeader(group.host)
                                         }
-                                        workspaceHostIssues(group.host, showsHostHeader: showsHostHeaders)
+                                        workspaceHostLoading(group.host)
                                         workspaceGrid(group.workspaces)
                                     }
                                 }
@@ -213,7 +215,7 @@ extension ConsoleView {
                         ForEach(groups) { @Sendable group in
                             MainActorContent {
                                 Section {
-                                    workspaceHostIssues(group.host, showsHostHeader: showsHostHeaders)
+                                    workspaceHostLoading(group.host)
                                     workspaceRows(group.workspaces)
                                 } header: {
                                     if showsHostHeaders {
@@ -241,15 +243,8 @@ extension ConsoleView {
     }
 
     @ViewBuilder
-    private func workspaceHostIssues(_ host: ConsoleHostSection, showsHostHeader: Bool) -> some View {
-        ForEach(host.issues) { @Sendable issue in
-            MainActorContent {
-                ConsoleHostIssueRow(
-                    issue: issue, namesServer: !showsHostHeader || host.servers.count > 1,
-                    onOpenHost: { openHostIssue($0) })
-            }
-        }
-        if host.issues.isEmpty, host.servers.contains(where: \.isAwaitingSnapshot) {
+    private func workspaceHostLoading(_ host: ConsoleHostSection) -> some View {
+        if host.servers.contains(where: \.isAwaitingSnapshot) {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
         }

@@ -122,8 +122,7 @@ extension ConsoleView {
     @ViewBuilder
     var agentHostIssueCornerOverlay: some View {
         if (listPresentation.scope == .workspaces
-            ? listPresentation.workspaceMode == .allWorkspaces
-            : ConsoleHostIssuePlacement(mode: listPresentation.mode) == .floatingCorner),
+            || ConsoleHostIssuePlacement(mode: listPresentation.mode) == .floatingCorner),
             !hosts.consoleHosts.isEmpty
         {
             let issues = visibleHostIssues
