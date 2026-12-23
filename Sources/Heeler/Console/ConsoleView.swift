@@ -96,6 +96,7 @@ final class ConsoleViewState {
     @ObservationIgnored var isInBackground = false
     @ObservationIgnored var initialListTab: ConsoleTab? = nil
     @ObservationIgnored var lastPresentedSheetKind: ConsoleActiveSheet.Kind? = nil
+    @ObservationIgnored private let listPresentationDefaults: UserDefaults
     @ObservationIgnored private var _terminalPresentation: TerminalListPresentationStore?
     @ObservationIgnored private var _keyboardInset: TerminalKeyboardInset?
     @ObservationIgnored let detailCores = ConsoleDetailCores()
@@ -111,12 +112,13 @@ final class ConsoleViewState {
     @ObservationIgnored let passTracker = ConsolePassTracker()
 
     init(listPresentationDefaults: UserDefaults) {
+        self.listPresentationDefaults = listPresentationDefaults
         listPresentation = ConsoleListPresentationStore(defaults: listPresentationDefaults)
     }
 
     var terminalPresentation: TerminalListPresentationStore {
         if let existing = _terminalPresentation { return existing }
-        let created = TerminalListPresentationStore()
+        let created = TerminalListPresentationStore(defaults: listPresentationDefaults)
         _terminalPresentation = created
         return created
     }
